@@ -59,7 +59,8 @@
 #
 # Uses a dirty eval to do the ttfb arithmetic. Depends
 # on bc and column commands.
-set -eu
+
+set -o errexit -o pipefail -o nounset
 
 # check dependencies
 for dependency in curl bc column; do
