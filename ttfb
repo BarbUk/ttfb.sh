@@ -81,16 +81,16 @@ curl -so /dev/null --http2 https://example.com || HTTP_VERSION="--http1.1"
 
 # Cribbed from https://stackoverflow.com/a/41762669/391826
 median() {
-  arr=($(printf '%s\n' "${@}" | sort -n))
+  mapfile -t arr < <( printf '%s\n' "${@}" | sort -n )
   nel=${#arr[@]}
-  if (( $nel % 2 == 1 )); then     # Odd number of elements
-    val="${arr[ $(($nel/2)) ]}"
+  if (( nel % 2 == 1 )); then     # Odd number of elements
+    val="${arr[ $((nel/2)) ]}"
   else                            # Even number of elements
     (( j=nel/2 ))
     (( k=j-1 ))
     val=$(echo "scale=6;(${arr[j]}" + "${arr[k]})"/2|bc -l)
   fi
-  echo $val
+  echo "$val"
 }
 
 show_usage() {
@@ -110,7 +110,7 @@ do
         d) DEBUG=1 ;;
         l) LOG="$OPTARG" ;;
         n) NUM_REQUESTS=$OPTARG ;;
-        o) options+=("$(echo $OPTARG | xargs)") ;;
+        o) options+=("$(echo "$OPTARG" | xargs)") ;;
         v) VERBOSE=1 ;;
         \?) show_usage
             exit 1
@@ -125,7 +125,7 @@ if [ -z "${1:-}" ]; then
   show_usage
   exit 1
 else
-  URLS="$@"
+  URLS="$*"
 fi
 
 # if we're given a custom log file, or log directory, implicitly set DEBUG=1
@@ -150,13 +150,14 @@ DEBUG=${DEBUG:-0}
 options+=(-o /dev/null)
 options+=(-s)
 options+=(-L)
-options+=($HTTP_VERSION)
+options+=("$HTTP_VERSION")
 options+=(-H 'Cache-Control: no-cache')
+# shellcheck disable=SC2016
 options+=(-w 'echo DNS lookup: %{time_namelookup} TLS handshake: %{time_appconnect} TTFB including connection: %{time_starttransfer} TTFB: $(echo %{time_starttransfer} - %{time_appconnect} | bc) Total time: %{time_total} \n')
 
 for URL in $URLS; do
 
-  if [ $DEBUG -eq 1 ]; then
+  if (( DEBUG == 1 )); then
     if [ ${#@} -gt 1 ]; then
       LOGFILE="${URL//[^[:alnum:]]/_}"
       options+=(-D "${LOG_DIRECTORY}/${LOGFILE}-${LOG}")
@@ -169,7 +170,7 @@ for URL in $URLS; do
   if [ ${#@} -gt 1 ]; then
     SHOW_URL="${URL}|"
     if [[ $VERBOSE -eq 1 && -n "$NUM_REQUESTS" && "$NUM_REQUESTS" -gt 1 ]]; then
-      echo $URL >&2
+      echo "$URL" >&2
     fi
   else
     SHOW_URL=""
@@ -178,21 +179,21 @@ for URL in $URLS; do
   # if multiple requests have been specified, then show min, max & median values
   if [[ -n "$NUM_REQUESTS" && "$NUM_REQUESTS" -gt 1 ]]; then
     ttfbs=()
-    for i in $(seq $NUM_REQUESTS); do
+    for i in $(seq "$NUM_REQUESTS"); do
 
       # if we're checking more than one url, and debug is set, then log
       # the headers to a per-url file, but also for each request
       if [[ ${#@} -gt 1 && $DEBUG -eq 1 ]]; then
         LOGFILE="${URL//[^[:alnum:]]/_}"
         options+=(-D "${LOG_DIRECTORY}/${LOGFILE}-${LOG}_${i}")
-      elif [ $DEBUG -eq 1 ]; then
+      elif (( DEBUG == 1 )); then
         # we only have the one URL, but we still are requesting multiple
         # ttfb calls, so log the headers
         options+=(-D "${LOG_DIRECTORY}/${LOG}_${i}")
       fi
 
-      request=$(eval $(curl "${options[@]}" "$URL"))
-      ttfbs+=($(echo $request | grep -oE "TTFB: .{0,7}" | cut -d' ' -f2 | sort -n));
+      request=$(eval "$(curl "${options[@]}" "$URL")")
+      ttfbs+=("$(echo "$request" | grep -oE "TTFB: .{0,7}" | cut -d' ' -f2 | sort -n)");
       if [ $VERBOSE -eq 1 ]; then
         echo "$request" >&2
       else
@@ -204,21 +205,21 @@ for URL in $URLS; do
     if [[ ${#@} -gt 1 && $DEBUG -eq 1 ]]; then
       cat "${LOG_DIRECTORY}/${LOGFILE}-${LOG}_"* > "${LOG_DIRECTORY}/${LOGFILE}-${LOG}"
       rm "${LOG_DIRECTORY}/${LOGFILE}-${LOG}_"*
-    elif [ $DEBUG -eq 1 ]; then
+    elif (( DEBUG == 1 )); then
       cat "${LOG_DIRECTORY}/${LOG}_"* > "${LOG_DIRECTORY}/${LOG}"
       rm "${LOG_DIRECTORY}/${LOG}_"*
     fi
 
     printf "\n" >&2
     # sort the times
-    ttfbs=( $( printf "%s\n" "${ttfbs[@]}" | sort -n ) )
+    mapfile -t ttfbs < <( printf "%s\n" "${ttfbs[@]}" | sort -n )
     # show quickest, slowest and median fftb
-    printf "${SHOW_URL}\e[32mfastest \e[39m${ttfbs[0]} \e[91mslowest \e[39m${ttfbs[${#ttfbs[*]}-1]} \e[95mmedian \e[39m$(median ${ttfbs[*]})\e[39m\n";
+    printf '%s\e[32mfastest \e[39m%s \e[91mslowest \e[39m%s \e[95mmedian \e[39m%s\e[39m\n' "${SHOW_URL}" "${ttfbs[0]}" "${ttfbs[${#ttfbs[*]}-1]}" "$(median "${ttfbs[*]}")"
   else
    if [ $VERBOSE -eq 1 ]; then
-     echo -e $SHOW_URL $(eval $(curl "${options[@]}" "$URL"))
+     echo -e "$SHOW_URL $(eval "$(curl "${options[@]}" "$URL")")"
    else
-     echo -e $SHOW_URL $(eval $(curl "${options[@]}" "$URL") | grep -oE "TTFB: .{0,7}" | cut -d' ' -f2)
+     echo -e "$SHOW_URL $(eval "$(curl "${options[@]}" "$URL")" | grep -oE "TTFB: .{0,7}" | cut -d' ' -f2)"
    fi
   fi
 done | column -s'|' -t
