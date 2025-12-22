@@ -126,6 +126,7 @@
   # call https://self-signed.badssl.com which has a self-signed certificate
   # which would normally result in a fail
   # skip
+  pwd="$PWD"
   run "$pwd/ttfb" -o "-k" https://self-signed.badssl.com
   [[ "$output" != "0" ]]
 }
