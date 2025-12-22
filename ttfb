@@ -57,13 +57,13 @@
 # the time without the connection overhead:
 # %{time_starttransfer} - %{time_appconnect}
 #
-# Uses a dirty eval to do the ttfb arithmetic. Depends
-# on bc and column commands.
+# Uses a dirty eval to do the ttfb arithmetic. Depends on
+# awk and column commands.
 
 set -o errexit -o pipefail -o nounset
 
 # check dependencies
-for dependency in curl bc column; do
+for dependency in curl awk column; do
   which $dependency > /dev/null || (echo "You need to have '$dependency' installed and in your \$PATH" >&2 && exit 1)
 done
 
@@ -79,18 +79,17 @@ fi
 HTTP_VERSION="--http2"
 curl -so /dev/null --http2 https://example.com || HTTP_VERSION="--http1.1"
 
-# Cribbed from https://stackoverflow.com/a/41762669/391826
 median() {
-  mapfile -t arr < <( printf '%s\n' "${@}" | sort -n )
-  nel=${#arr[@]}
-  if (( nel % 2 == 1 )); then     # Odd number of elements
-    val="${arr[ $((nel/2)) ]}"
-  else                            # Even number of elements
-    (( j=nel/2 ))
-    (( k=j-1 ))
-    val=$(echo "scale=6;(${arr[j]}" + "${arr[k]})"/2|bc -l)
-  fi
-  echo "$val"
+  printf '%s\n' "${@}" | sort -n | awk '{
+      count[NR] = $1;
+  }
+  END {
+      if (NR % 2) {
+          print count[(NR + 1) / 2];
+      } else {
+          print (count[(NR / 2)] + count[(NR / 2) + 1]) / 2.0;
+      }
+  }'
 }
 
 show_usage() {
