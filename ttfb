@@ -152,7 +152,7 @@ options+=(-L)
 options+=("$HTTP_VERSION")
 options+=(-H 'Cache-Control: no-cache')
 # shellcheck disable=SC2016
-options+=(-w 'echo DNS lookup: %{time_namelookup} TLS handshake: %{time_appconnect} TTFB including connection: %{time_starttransfer} TTFB: $(echo %{time_starttransfer} - %{time_appconnect} | bc) Total time: %{time_total} \n')
+options+=(-w 'echo DNS lookup: %{time_namelookup} TLS handshake: %{time_appconnect} TTFB including connection: %{time_starttransfer} TTFB: $(echo %{time_starttransfer} %{time_appconnect} | awk '\''{printf "%f", $1 - $2}'\'') Total time: %{time_total} \n')
 
 for URL in $URLS; do
 
