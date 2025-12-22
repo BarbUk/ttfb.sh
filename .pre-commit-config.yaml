@@ -31,3 +31,14 @@ repos:
         require_serial: true
         args:
           - --external-sources
+      - id: bats
+        name: bats
+        description: Exec bats test
+        entry: bats
+        language: system
+        types: [shell]
+        require_serial: true
+        pass_filenames: false
+        args:
+          - --tap
+          - tests
